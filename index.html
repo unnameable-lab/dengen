@@ -89,8 +89,14 @@ const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='d
 const LAND=()=>isDark()?{fill:'#262c33',line:'#3a424c'}:{fill:'#ece7da',line:'#c9c1ae'};
 const map=L.map('map',{preferCanvas:true,renderer:L.canvas({tolerance:8}),zoomSnap:.5,minZoom:4,maxZoom:14}).setView([36.6,137.5],5.5);
 map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap contributors／国土数値情報／WRI GPPD／日本原子力産業協会');
+// 拡大したときだけ、国土地理院の淡色地図（地理院タイル）を下に敷き、粗い都道府県の輪郭は消す
+const GSI=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{minZoom:5,maxZoom:18,attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル（淡色地図）</a>'});
+const TILE_Z=7.5;
+function tileSwap(){const on=map.getZoom()>=TILE_Z,lay=land;if(on&&!map.hasLayer(GSI))GSI.addTo(map);if(!on&&map.hasLayer(GSI))map.removeLayer(GSI);lay&&lay.setStyle({opacity:on?0:1,fillOpacity:on?0:1});}
+map.on('zoomend',tileSwap);
+
 let land=null;
-fetch('data/pref.json').then(r=>r.json()).then(g=>{land=L.geoJSON(g,{interactive:false,style:()=>({color:LAND().line,weight:.6,fillColor:LAND().fill,fillOpacity:1})}).addTo(map);land.bringToBack()}).catch(()=>{});
+fetch('data/pref.json').then(r=>r.json()).then(g=>{land=L.geoJSON(g,{interactive:false,style:()=>({color:LAND().line,weight:.6,fillColor:LAND().fill,fillOpacity:1})}).addTo(map);land.bringToBack();tileSwap()}).catch(()=>{});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{land&&land.setStyle({color:LAND().line,fillColor:LAND().fill});draw()});
 const fmt=(n,d=0)=>n==null?'':n.toLocaleString('ja-JP',{maximumFractionDigits:d});
 const mwTxt=m=>m==null?'':m>=1?fmt(m,1)+' MW':fmt(m*1000,0)+' kW';
