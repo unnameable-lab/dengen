@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日本の発電所マップ（全電源） ― 地図の澱</title>
+<meta name="description" content="水力・原子力・火力・地熱・風力（陸上・洋上）・大規模太陽光・バイオマスの発電所を一枚に重ねた地図と一覧。">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 技術者の手元資料。電源ごとに色相を分け、大きさは出力。 */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#111418);--ink:light-dark(#17191c,#e9ecef);--sub:light-dark(#5d6268,#a2a9b1);--sea:light-dark(#2b3440,#0a0d11);--line:light-dark(#dad6cc,#2a3038);--card:light-dark(#fff,#1a1f25);--hl:light-dark(#f1f4f8,#232a33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Zen Kaku Gothic New","Noto Sans JP",sans-serif}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+h1{font-size:clamp(26px,3.6vw,42px);line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px}
+.back{margin:0 0 10px;font-size:14px}.back a{color:var(--sub)}
+.lead{color:var(--sub);margin:6px 0 0;max-width:70ch;font-size:15px}
+#map{height:min(80vh,780px);background:var(--sea);border-block:1px solid var(--line)}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:0 0 6px}
+.chip{display:flex;align-items:center;gap:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.chip[aria-pressed=false]{opacity:.4}
+.chip .v{margin-left:auto;color:var(--sub);font-variant-numeric:tabular-nums;font-size:13px;text-align:right;line-height:1.3}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.35)}
+.sub{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--sub);margin:6px 0 0}
+.sub label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:14px 0 4px;border:1px solid var(--line)}
+.bar span{display:block;height:100%}
+.barlab{font-size:12px;color:var(--sub)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 8px}
+.tools input{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:min(320px,100%)}
+.tools .cnt{color:var(--sub);font-size:14px}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);cursor:pointer;user-select:none;font-weight:500;color:var(--sub)}
+th[data-n],td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:hover td{background:var(--hl)}tbody tr{cursor:pointer}
+td.note{color:var(--sub);white-space:normal;min-width:14em}
+.more{margin:10px 0;font:inherit;font-size:14px;padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.foot{font-size:13px;color:var(--sub);max-width:84ch}.foot li{margin:4px 0}
+a{color:inherit}
+.leaflet-tooltip,.leaflet-popup-content{font:13px/1.5 "Noto Sans JP",sans-serif}
+.leaflet-popup-content b{font-size:15px}
+</style>
+</head>
+<body>
+<header class="band">
+  <p class="back"><a href="https://unnameable-lab.github.io/chizu/">← 地図の澱</a></p>
+  <h1>日本の発電所マップ（全電源）</h1>
+  <p class="lead">水力・原子力・火力・地熱・風力・大規模太陽光・バイオマスを一枚に重ねました。点の大きさは出力、色は電源の種類です。凡例を押すと表示を切り替えられます。</p>
+</header>
+<div id="map" role="region" aria-label="発電所の地図"></div>
+<main class="band">
+  <div class="legend" id="legend"></div>
+  <div class="sub" id="subs"></div>
+  <div class="bar" id="bar" aria-hidden="true"></div>
+  <div class="barlab">地図に載せた発電所の出力の内訳（出力が分かるものだけの合計。原子力は廃止を除く全炉、停止中を含む）</div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="名前・事業者で絞り込み" aria-label="名前・事業者で絞り込み">
+    <span class="cnt" id="cnt"></span>
+  </div>
+  <div class="wrap"><table id="tbl"></table></div>
+  <button class="more" id="more" hidden>さらに表示</button>
+  <section style="margin-top:28px">
+    <h2>見かたと出典</h2>
+    <ul class="foot">
+      <li><b>水力</b>：同シリーズ「水力発電所マップ」の既設発電所（国土数値情報 発電施設データ〈非商用〉・OpenStreetMap ほか）。</li>
+      <li><b>原子力</b>：同シリーズ「原子力発電所マップ」から発電所ごとに集約。状況は日本原子力産業協会の一覧（2026年11月9日時点）。</li>
+      <li><b>火力・地熱・バイオマス・廃棄物</b>：OpenStreetMap の発電所（power=plant）を主とし、出力が無いものや未登録のものを World Resources Institute「Global Power Plant Database」（2021年版、CC BY 4.0）で補いました。自家発電や小規模なものは欠けがあり、廃止済みの発電所が残っている可能性があります。山葵沢・安比の地熱は手で追加した概略の位置です。</li>
+      <li><b>風力（陸上）</b>：OpenStreetMap の風車（power=generator）を1.5km以内でまとめて1つのウィンドファームとしたもの。出力は風車に出力の記載があるものから推定し、無いものは基数だけを示します。</li>
+      <li><b>風力（洋上）</b>：運転中の商用・実証の洋上風力6か所を、国土交通省・秋田県・事業者の公表をもとに手で入れました。位置は概略です。</li>
+      <li><b>太陽光</b>：出力10MW以上（出力の記載が無いものは敷地10ha以上がおおよその目安、1haあたり0.6MWで推定）。OpenStreetMap の発電所の範囲と、Global Power Plant Database（Wiki-Solar 由来）を合わせたもの。全国のメガソーラーの一部です。</li>
+      <li>位置：© OpenStreetMap contributors（ODbL）。都道府県の境界は国土数値情報（行政区域）をもとに簡略化したものです。</li>
+    </ul>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const CAT={'火力':'#8a5a44','原子力':'#e0a526','水力':'#2f7fd1','地熱':'#c4457a','風力':'#2fa89a','太陽光':'#d6b411','バイオマス・廃棄物':'#6f9a3a'};
+const SUBS={'火力':['石炭','ガス','石油'],'水力':['一般','揚水'],'原子力':['再稼働','停止・建設・計画','廃止'],'風力':['陸上','洋上'],'バイオマス・廃棄物':['バイオマス','廃棄物']};
+const SUBCOL={'石炭':'#5b4033','ガス':'#b07a5c','石油':'#8a5a44','揚水':'#1c4f8a','洋上':'#1e6e8c','廃止':'#7d7a70','停止・建設・計画':'#f0cf7a','廃棄物':'#8d8a3e'};
+const SRC={O:'OpenStreetMap',G:'Global Power Plant Database',K:'国土数値情報',M:'国土数値情報・OSM',J:'日本原子力産業協会',H:'公表資料から手入力'};
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const LAND=()=>isDark()?{fill:'#262c33',line:'#3a424c'}:{fill:'#ece7da',line:'#c9c1ae'};
+const map=L.map('map',{preferCanvas:true,zoomSnap:.5,minZoom:4,maxZoom:14}).setView([36.6,137.5],5.5);
+map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap contributors／国土数値情報／WRI GPPD／日本原子力産業協会');
+let land=null;
+fetch('data/pref.json').then(r=>r.json()).then(g=>{land=L.geoJSON(g,{interactive:false,style:()=>({color:LAND().line,weight:.6,fillColor:LAND().fill,fillOpacity:1})}).addTo(map);land.bringToBack()}).catch(()=>{});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{land&&land.setStyle({color:LAND().line,fillColor:LAND().fill});draw()});
+const fmt=(n,d=0)=>n==null?'':n.toLocaleString('ja-JP',{maximumFractionDigits:d});
+const mwTxt=m=>m==null?'':m>=1?fmt(m,1)+' MW':fmt(m*1000,0)+' kW';
+let P=[],onC=new Set(Object.keys(CAT)),offS=new Set(),layer=L.layerGroup().addTo(map),q='',sortK=3,sortD=-1,shown=300;
+const col=o=>SUBCOL[o[1]]||CAT[o[0]];
+const rad=o=>{const z=1.45**(map.getZoom()-5.5);const m=o[6]||(o[0]==='太陽光'?10:o[0]==='風力'?5:1);return Math.min(30,Math.max(2.5,Math.sqrt(m)*0.3*z))};
+const vis=o=>onC.has(o[0])&&!offS.has(o[0]+'|'+o[1]);
+function draw(){
+  layer.clearLayers();
+  const order=['太陽光','バイオマス・廃棄物','水力','風力','地熱','火力','原子力'];
+  const ps=P.filter(vis).sort((a,b)=>(order.indexOf(a[0])-order.indexOf(b[0]))||((b[6]||0)-(a[6]||0)));
+  for(const o of ps){
+    L.circleMarker([o[4],o[5]],{radius:rad(o),weight:.8,color:isDark()?'rgba(255,255,255,.55)':'rgba(0,0,0,.45)',fillColor:col(o),fillOpacity:.85})
+     .bindTooltip(`${o[2]||'（名称なし）'}<br>${o[0]}${o[1]?'・'+o[1]:''} ${mwTxt(o[6])}`)
+     .bindPopup(`<b>${o[2]||'（名称なし）'}</b><br>${o[0]}${o[1]?'・'+o[1]:''}<br>${o[6]!=null?'出力 '+mwTxt(o[6])+'<br>':''}${o[3]?'事業者 '+o[3]+'<br>':''}${o[7]?o[7]+'<br>':''}<small>出典：${SRC[o[8]]||o[8]}</small>`)
+     .addTo(layer);
+  }
+}
+map.on('zoomend',draw);
+function legend(){
+  const tot=c=>P.filter(o=>o[0]===c&&!(c==='原子力'&&o[1]==='廃止')).reduce((a,o)=>a+(o[6]||0),0);
+  const n=c=>P.filter(o=>o[0]===c).length;
+  document.getElementById('legend').innerHTML=Object.keys(CAT).map(c=>`<button class="chip" aria-pressed="${onC.has(c)}" data-c="${c}"><span class="dot" style="background:${CAT[c]}"></span>${c}<span class="v">${fmt(n(c))}か所<br>${fmt(tot(c)/1000,1)} GW</span></button>`).join('');
+  document.getElementById('subs').innerHTML=Object.entries(SUBS).map(([c,ss])=>ss.map(s=>`<label><input type="checkbox" data-k="${c}|${s}" ${offS.has(c+'|'+s)?'':'checked'}><span class="dot" style="background:${SUBCOL[s]||CAT[c]}"></span>${c==='バイオマス・廃棄物'?'':c}${s}</label>`).join('')).join('');
+  const all=Object.keys(CAT).map(c=>[c,tot(c)]),T=all.reduce((a,x)=>a+x[1],0);
+  document.getElementById('bar').innerHTML=all.map(([c,v])=>`<span style="width:${v/T*100}%;background:${CAT[c]}" title="${c} ${fmt(v/1000,1)}GW"></span>`).join('');
+}
+document.getElementById('legend').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const c=b.dataset.c;onC.has(c)?onC.delete(c):onC.add(c);b.setAttribute('aria-pressed',onC.has(c));draw();table()};
+document.getElementById('subs').onchange=e=>{const k=e.target.dataset.k;e.target.checked?offS.delete(k):offS.add(k);draw();table()};
+const COLS=[['名前',o=>o[2]],['電源',o=>o[0]+(o[1]?'・'+o[1]:'')],['事業者',o=>o[3]],['出力MW',o=>o[6],1],['備考',o=>o[7]],['出典',o=>SRC[o[8]]||o[8]]];
+function table(){
+  let rs=P.filter(vis);
+  if(q){const k=q.toLowerCase();rs=rs.filter(o=>(o[2]+' '+o[3]).toLowerCase().includes(k))}
+  const f=COLS[sortK][1];rs.sort((a,b)=>{const x=f(a),y=f(b);if(x==null||x==='')return 1;if(y==null||y==='')return -1;return(x>y?1:x<y?-1:0)*sortD});
+  document.getElementById('cnt').textContent=`${fmt(rs.length)} 件`;
+  const t=document.getElementById('tbl'),view=rs.slice(0,shown);
+  t.innerHTML=`<thead><tr>${COLS.map((c,i)=>`<th ${c[2]?'data-n':''} data-i="${i}" aria-sort="${sortK===i?(sortD>0?'ascending':'descending'):'none'}">${c[0]}${sortK===i?(sortD>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${view.map((o,j)=>`<tr data-j="${P.indexOf(o)}"><td>${o[2]||'（名称なし）'}</td><td><span class="dot" style="display:inline-block;vertical-align:-1px;background:${col(o)}"></span> ${COLS[1][1](o)}</td><td>${o[3]||''}</td><td class="n">${o[6]!=null?fmt(o[6],1):''}</td><td class="note">${o[7]||''}</td><td>${SRC[o[8]]||o[8]}</td></tr>`).join('')}</tbody>`;
+  document.getElementById('more').hidden=rs.length<=shown;
+}
+document.getElementById('tbl').onclick=e=>{const th=e.target.closest('th');if(th){const i=+th.dataset.i;sortD=sortK===i?-sortD:(COLS[i][2]?-1:1);sortK=i;table();return}
+  const tr=e.target.closest('tr[data-j]');if(!tr)return;const o=P[+tr.dataset.j];map.flyTo([o[4],o[5]],11);document.getElementById('map').scrollIntoView({behavior:'smooth'});
+  setTimeout(()=>layer.eachLayer(l=>{const p=l.getLatLng();if(p.lat===o[4]&&p.lng===o[5])l.openPopup()}),1300)};
+document.getElementById('more').onclick=()=>{shown+=300;table()};
+document.getElementById('q').oninput=e=>{q=e.target.value.trim();shown=300;table()};
+fetch('data/plants.json').then(r=>r.json()).then(d=>{P=d;legend();draw();table()});
+</script>
+</body>
+</html>
