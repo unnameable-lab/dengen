@@ -92,6 +92,7 @@ map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap contrib
 // 拡大したときだけ、国土地理院の淡色地図（地理院タイル）を下に敷き、粗い都道府県の輪郭は消す
 const GSI=L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{minZoom:5,maxZoom:18,attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル（淡色地図）</a>'});
 const TILE_Z=7.5;
+const FO=v=>map.getZoom()>=TILE_Z?Math.min(v,.45):v; // 地理院地図が出ているときは印を半透明にして下の地図を見せる
 function tileSwap(){const on=map.getZoom()>=TILE_Z,lay=land;if(on&&!map.hasLayer(GSI))GSI.addTo(map);if(!on&&map.hasLayer(GSI))map.removeLayer(GSI);lay&&lay.setStyle({opacity:on?0:1,fillOpacity:on?0:1});}
 map.on('zoomend',tileSwap);
 
@@ -109,7 +110,7 @@ function draw(){
   // 大きい円から描き、小さい円（水力など）を上に重ねる。上にあるものほど先にクリックが当たる
   const ps=P.filter(vis).sort((a,b)=>rad(b)-rad(a));
   for(const o of ps){
-    L.circleMarker([o[4],o[5]],{radius:rad(o),weight:.8,color:isDark()?'rgba(255,255,255,.55)':'rgba(0,0,0,.45)',fillColor:col(o),fillOpacity:rad(o)>12?.62:.9})
+    L.circleMarker([o[4],o[5]],{radius:rad(o),weight:.8,color:isDark()?'rgba(255,255,255,.55)':'rgba(0,0,0,.45)',fillColor:col(o),fillOpacity:FO(rad(o)>12?.62:.9)})
      .bindTooltip(`${o[2]||'（名称なし）'}<br>${o[0]}${o[1]?'・'+o[1]:''} ${mwTxt(o[6])}`)
      .bindPopup(`<b>${o[2]||'（名称なし）'}</b><br>${o[0]}${o[1]?'・'+o[1]:''}<br>${o[6]!=null?'出力 '+mwTxt(o[6])+'<br>':''}${o[3]?'事業者 '+o[3]+'<br>':''}${o[7]?o[7]+'<br>':''}<small>出典：${SRC[o[8]]||o[8]}</small>`)
      .addTo(layer);
