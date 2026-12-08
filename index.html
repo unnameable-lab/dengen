@@ -81,9 +81,9 @@ a{color:inherit}
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const CAT={'火力':'#8a5a44','原子力':'#e0a526','水力':'#2f7fd1','地熱':'#c4457a','風力':'#2fa89a','太陽光':'#d6b411','バイオマス・廃棄物':'#6f9a3a'};
+const CAT={'火力':'#e8743b','原子力':'#8e5bbf','水力':'#1f74d1','地熱':'#e0457b','風力':'#14a38b','太陽光':'#f2c200','バイオマス・廃棄物':'#5aa02c'};
 const SUBS={'火力':['石炭','ガス','石油'],'水力':['一般','揚水'],'原子力':['再稼働','停止・建設・計画','廃止'],'風力':['陸上','洋上'],'バイオマス・廃棄物':['バイオマス','廃棄物']};
-const SUBCOL={'石炭':'#5b4033','ガス':'#b07a5c','石油':'#8a5a44','揚水':'#1c4f8a','洋上':'#1e6e8c','廃止':'#7d7a70','停止・建設・計画':'#f0cf7a','廃棄物':'#8d8a3e'};
+const SUBCOL={'石炭':'#5d6470','ガス':'#f08a24','石油':'#c4483e','揚水':'#0d3f8f','洋上':'#0b6b8a','再稼働':'#8e5bbf','停止・建設・計画':'#c7a8e3','廃止':'#dcd6ea','廃棄物':'#8f9a2e'};
 const SRC={O:'OpenStreetMap',G:'Global Power Plant Database',K:'国土数値情報',M:'国土数値情報・OSM',J:'日本原子力産業協会',H:'公表資料から手入力'};
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
 const LAND=()=>isDark()?{fill:'#262c33',line:'#3a424c'}:{fill:'#ece7da',line:'#c9c1ae'};
@@ -103,7 +103,7 @@ function draw(){
   const order=['太陽光','バイオマス・廃棄物','水力','風力','地熱','火力','原子力'];
   const ps=P.filter(vis).sort((a,b)=>(order.indexOf(a[0])-order.indexOf(b[0]))||((b[6]||0)-(a[6]||0)));
   for(const o of ps){
-    L.circleMarker([o[4],o[5]],{radius:rad(o),weight:.8,color:isDark()?'rgba(255,255,255,.55)':'rgba(0,0,0,.45)',fillColor:col(o),fillOpacity:.85})
+    L.circleMarker([o[4],o[5]],{radius:rad(o),weight:.8,color:isDark()?'rgba(255,255,255,.55)':'rgba(0,0,0,.45)',fillColor:col(o),fillOpacity:rad(o)>12?.62:.9})
      .bindTooltip(`${o[2]||'（名称なし）'}<br>${o[0]}${o[1]?'・'+o[1]:''} ${mwTxt(o[6])}`)
      .bindPopup(`<b>${o[2]||'（名称なし）'}</b><br>${o[0]}${o[1]?'・'+o[1]:''}<br>${o[6]!=null?'出力 '+mwTxt(o[6])+'<br>':''}${o[3]?'事業者 '+o[3]+'<br>':''}${o[7]?o[7]+'<br>':''}<small>出典：${SRC[o[8]]||o[8]}</small>`)
      .addTo(layer);
