@@ -39,6 +39,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 th{position:sticky;top:0;background:var(--card);cursor:pointer;user-select:none;font-weight:500;color:var(--sub)}
 th[data-n],td.n{text-align:right;font-variant-numeric:tabular-nums}
+.sortbtn{display:inline-flex;gap:6px;flex-wrap:wrap}.sortbtn button{font:inherit;font-size:13px;border:1px solid var(--line,#444);background:none;color:inherit;border-radius:999px;padding:3px 12px;cursor:pointer}.sortbtn button[aria-pressed=true]{background:var(--ink,#eee);color:var(--bg,#111)}
 tr:hover td{background:var(--hl)}tbody tr{cursor:pointer}
 td.note{color:var(--sub);white-space:normal;min-width:14em}
 .more{margin:10px 0;font:inherit;font-size:14px;padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
@@ -62,6 +63,7 @@ a{color:inherit}
   <div class="barlab">地図に載せた発電所の出力の内訳（出力が分かるものだけの合計。原子力は廃止を除く全炉、停止中を含む）</div>
   <div class="tools">
     <input id="q" type="search" placeholder="名前・事業者で絞り込み（例：東京電力、八丁原）" aria-label="名前・事業者で絞り込み">
+    <span class="sortbtn" id="sortbtn"><button data-s="kw-" type="button">出力の大きい順</button><button data-s="kw+" type="button">小さい順</button><button data-s="nm" type="button">名前順</button></span>
     <span class="cnt" id="cnt"></span>
   </div>
   <div class="wrap"><table id="tbl"></table></div>
@@ -131,12 +133,14 @@ const COLS=[['名前',o=>o[2]],['電源',o=>o[0]+(o[1]?'・'+o[1]:'')],['事業�
 function table(){
   let rs=P.filter(vis);
   if(q){const k=q.toLowerCase();rs=rs.filter(o=>(o[2]+' '+o[3]).toLowerCase().includes(k))}
+  document.querySelectorAll('#sortbtn button').forEach(b=>{const v=b.dataset.s;b.setAttribute('aria-pressed',(v==='nm'&&sortK===0&&sortD>0)||(v==='kw-'&&sortK===3&&sortD<0)||(v==='kw+'&&sortK===3&&sortD>0))});
   const f=COLS[sortK][1];rs.sort((a,b)=>{const x=f(a),y=f(b);if(x==null||x==='')return 1;if(y==null||y==='')return -1;return(x>y?1:x<y?-1:0)*sortD});
   document.getElementById('cnt').textContent=`${fmt(rs.length)} 件`;
   const t=document.getElementById('tbl'),view=rs.slice(0,shown);
   t.innerHTML=`<thead><tr>${COLS.map((c,i)=>`<th ${c[2]?'data-n':''} data-i="${i}" aria-sort="${sortK===i?(sortD>0?'ascending':'descending'):'none'}">${c[0]}${sortK===i?(sortD>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${view.map((o,j)=>`<tr data-j="${P.indexOf(o)}"><td>${o[2]||'（名称なし）'}</td><td><span class="dot" style="display:inline-block;vertical-align:-1px;background:${col(o)}"></span> ${COLS[1][1](o)}</td><td>${o[3]||''}</td><td class="n">${o[6]!=null?fmt(o[6],1):''}</td><td class="note">${o[7]||''}</td><td>${SRC[o[8]]||o[8]}</td></tr>`).join('')}</tbody>`;
   document.getElementById('more').hidden=rs.length<=shown;
 }
+document.getElementById('sortbtn').onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.s;if(v==='nm'){sortK=0;sortD=1}else{sortK=3;sortD=v==='kw-'?-1:1}table()};
 document.getElementById('tbl').onclick=e=>{const th=e.target.closest('th');if(th){const i=+th.dataset.i;sortD=sortK===i?-sortD:(COLS[i][2]?-1:1);sortK=i;table();return}
   const tr=e.target.closest('tr[data-j]');if(!tr)return;const o=P[+tr.dataset.j];map.flyTo([o[4],o[5]],11);document.getElementById('map').scrollIntoView({behavior:'smooth'});
   setTimeout(()=>layer.eachLayer(l=>{const p=l.getLatLng();if(p.lat===o[4]&&p.lng===o[5])l.openPopup()}),1300)};
